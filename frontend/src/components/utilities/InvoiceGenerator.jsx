@@ -411,16 +411,16 @@ const InvoiceGenerator = () => {
         )}
         <button type="button" className="btn btn-outline-danger" onClick={clearDraft}>
           <i className="fas fa-trash me-2"></i>Clear Draft
-        </button>
-        <button className="btn btn-info" onClick={handleDownload} disabled={isGenerating}>
-          <i className="fas fa-download me-2"></i>Download PDF
-        </button>
-        <button className="btn btn-primary btn-lg" onClick={handleGeneratePreview} disabled={isGenerating}>
+        </button>       
+        <button className="btn btn-primary" onClick={handleGeneratePreview} disabled={isGenerating}>
           {isGenerating ? (
             <><span className="spinner-border spinner-border-sm me-2"></span>Generating...</>
           ) : (
             <><i className="fas fa-eye me-2"></i>Generate & Preview</>
           )}
+        </button>
+         <button className="btn btn-success" onClick={handleDownload} disabled={isGenerating}>
+          <i className="fas fa-download me-2"></i>Download PDF
         </button>
       </div>
     </div>
