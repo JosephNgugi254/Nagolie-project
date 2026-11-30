@@ -6942,10 +6942,13 @@ Thank you for choosing us.`;
             const isWeekly = renewalLoan.repayment_plan === 'weekly';
             // For weekly: use current period interest (not total accrued)
             // For daily: use total unpaid interest (accrued)
-            const interest = isWeekly
-              ? Number(renewalLoan.current_period_interest || renewalLoan.interest || 0)
-              : Number(renewalLoan.unpaidInterest || renewalLoan.unpaid_interest || 0);
-            const totalBalance = principal + interest;
+          const interest = Number(
+            renewalLoan.unpaidInterest ??
+            renewalLoan.unpaid_interest ??
+            0
+          );
+
+          const totalBalance = principal + interest;
           
             return (
               <>

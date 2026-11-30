@@ -437,43 +437,192 @@ def _get_second_sunday(disbursement_date):
 # ---------------------------------------------------------------------------
 def _accrue_weekly(loan, today, last_date, save=True):
     """
-    Compound-interest engine for weekly loans.
+    Weekly compound-interest engine.
 
-    Compounding fires at midnight of the day AFTER the due date.
-    Interest for the due date itself is NOT added.
+    Rules:
+    - Compounding happens the day after the due date.
+    - The original disbursement date anchors the weekly schedule.
+    - A due-date top-up must not cause the old period's interest
+      to be calculated using the increased principal.
+    - Actual interest payments are read from completed payment
+      transactions when processing a due-date top-up.
+    - Recalculated interest on the increased principal remains
+      outstanding for the next scheduled period.
     """
+
     if not loan.disbursement_date:
         return loan
 
     disb = loan.disbursement_date.date()
+
     first_due = disb + timedelta(days=7)
-    current_due = loan.due_date.date() if loan.due_date else first_due
 
-    # Process every completed week whose compounding moment has arrived
+    current_due = (
+        loan.due_date.date()
+        if loan.due_date
+        else first_due
+    )
+
+    # Process completed weekly periods.
     while current_due + timedelta(days=1) <= today:
-        days_since_disbursement = (current_due - disb).days
-        week_num = days_since_disbursement // 7
-        period_key = f"{disb.isoformat()}-W{week_num}"
 
-        week_interest = (loan.current_principal * Decimal('0.30')).quantize(
-            Decimal('0.01'), rounding=ROUND_HALF_UP
+        days_since_disbursement = (
+            current_due - disb
+        ).days
+
+        week_num = days_since_disbursement // 7
+
+        period_key = (
+            f"{disb.isoformat()}-W{week_num}"
+        )
+
+        # ---------------------------------------------------------
+        # CHECK FOR A TOP-UP MADE ON THIS PERIOD'S DUE DATE
+        # ---------------------------------------------------------
+        due_start = datetime.combine(
+            current_due,
+            datetime.min.time()
+        )
+
+        due_end = due_start + timedelta(days=1)
+
+        due_date_topup = (
+            LoanLedger.query
+            .filter(
+                LoanLedger.loan_id == loan.id,
+                LoanLedger.event_type == 'topup',
+                LoanLedger.event_date >= due_start,
+                LoanLedger.event_date < due_end
+            )
+            .order_by(LoanLedger.sequence.asc())
+            .first()
+        )
+
+        # ---------------------------------------------------------
+        # DETERMINE THE PRINCIPAL USED TO CLOSE THIS OLD PERIOD
+        # ---------------------------------------------------------
+        period_principal = Decimal(
+            str(loan.current_principal or 0)
         )
 
         prepaid = Decimal('0')
-        if loan.interest_prepaid_period == period_key:
-            prepaid = loan.interest_prepaid_amount or Decimal('0')
 
-        net_to_capitalise = max(Decimal('0'), week_interest - prepaid)
+        if due_date_topup:
 
-        if net_to_capitalise > 0:
+            # The ledger entry immediately before the first
+            # due-date top-up contains the principal before
+            # that top-up was applied.
+            previous_entry = (
+                LoanLedger.query
+                .filter(
+                    LoanLedger.loan_id == loan.id,
+                    LoanLedger.sequence < due_date_topup.sequence
+                )
+                .order_by(LoanLedger.sequence.desc())
+                .first()
+            )
+
+            if previous_entry:
+                period_principal = Decimal(
+                    str(previous_entry.principal_balance)
+                )
+            else:
+                # Fallback if the loan has no preceding ledger row.
+                topups = (
+                    Transaction.query
+                    .filter(
+                        Transaction.loan_id == loan.id,
+                        Transaction.transaction_type == 'topup',
+                        Transaction.created_at >= due_start,
+                        Transaction.created_at < due_end,
+                        Transaction.status == 'completed'
+                    )
+                    .all()
+                )
+
+                total_topups = sum(
+                    (
+                        Decimal(str(txn.amount or 0))
+                        for txn in topups
+                    ),
+                    Decimal('0')
+                )
+
+                period_principal = max(
+                    Decimal('0'),
+                    Decimal(str(loan.current_principal or 0))
+                    - total_topups
+                )
+
+            # Count only interest payments made before the
+            # first top-up. Payments made after the top-up
+            # belong to the recalculated interest.
+            old_period_start = current_due - timedelta(days=7)
+
+            old_period_start_dt = datetime.combine(
+                old_period_start,
+                datetime.min.time()
+            )
+
+            old_interest_payments = (
+                Transaction.query
+                .filter(
+                    Transaction.loan_id == loan.id,
+                    Transaction.transaction_type == 'payment',
+                    Transaction.payment_type == 'interest',
+                    Transaction.status == 'completed',
+                    Transaction.created_at >= old_period_start_dt,
+                    Transaction.created_at < due_date_topup.event_date
+                )
+                .all()
+            )
+
+            prepaid = sum(
+                (
+                    Decimal(str(txn.amount or 0))
+                    for txn in old_interest_payments
+                ),
+                Decimal('0')
+            )
+
+        elif loan.interest_prepaid_period == period_key:
+
+            # Normal weekly payment handling when there was
+            # no due-date top-up.
+            prepaid = Decimal(
+                str(loan.interest_prepaid_amount or 0)
+            )
+
+        # ---------------------------------------------------------
+        # CALCULATE THE OLD PERIOD'S INTEREST
+        # ---------------------------------------------------------
+        week_interest = (
+            period_principal * Decimal('0.30')
+        ).quantize(
+            Decimal('0.01'),
+            rounding=ROUND_HALF_UP
+        )
+
+        net_to_capitalise = max(
+            Decimal('0'),
+            week_interest - prepaid
+        )
+
+        # ---------------------------------------------------------
+        # CAPITALISE ONLY THE OLD PERIOD'S UNPAID INTEREST
+        # ---------------------------------------------------------
+        if net_to_capitalise > Decimal('0.01'):
+
             loan.current_principal += net_to_capitalise
-            # Clear accrued interest – it has been moved to principal
+
             loan.accrued_interest = Decimal('0')
+
             _record_accrual(
                 loan=loan,
                 amount=net_to_capitalise,
                 notes=(
-                    f'Weekly compound interest (30%) – net after prepaid: '
+                    'Weekly compound interest (30%) - '
+                    f'net after actual payments: '
                     f'{net_to_capitalise:.2f}'
                 ),
                 event_date=datetime.combine(
@@ -484,35 +633,53 @@ def _accrue_weekly(loan, today, last_date, save=True):
                 event_type='compound_interest',
                 reference='COMPOUND'
             )
+
         else:
-            # No interest to compound; still clear any stale accrued
             loan.accrued_interest = Decimal('0')
 
-        # Clear prepaid marker for this period
+        # ---------------------------------------------------------
+        # CLEAR THE COMPLETED PERIOD'S PAYMENT MARKER
+        # ---------------------------------------------------------
         if loan.interest_prepaid_period == period_key:
             loan.interest_prepaid_period = None
             loan.interest_prepaid_amount = Decimal('0')
 
+        # Advance using the original seven-day schedule.
         current_due += timedelta(days=7)
 
-    loan.due_date = datetime.combine(current_due, datetime.min.time())
-    loan.last_interest_payment_date = datetime.combine(today, datetime.min.time())
+    # -------------------------------------------------------------
+    # UPDATE CURRENT LOAN STATE
+    # -------------------------------------------------------------
+    loan.due_date = datetime.combine(
+        current_due,
+        datetime.min.time()
+    )
 
-    # Balance = principal only (accrued_interest is zero after compounding)
+    loan.last_interest_payment_date = datetime.combine(
+        today,
+        datetime.min.time()
+    )
+
     loan.balance = loan.current_principal
 
-    # -----------------------------------------------------------------
-    # FIXED: Check for full repayment by total outstanding (principal + unpaid interest)
-    # -----------------------------------------------------------------
-    # Compute any unpaid interest (should be zero after compounding, but safe)
-    unpaid_interest = max(Decimal('0'), loan.accrued_interest - loan.interest_paid)
-    total_outstanding = loan.current_principal + unpaid_interest
+    # -------------------------------------------------------------
+    # COMPLETION CHECK
+    # -------------------------------------------------------------
+    unpaid_interest = max(
+        Decimal('0'),
+        loan.accrued_interest - loan.interest_paid
+    )
+
+    total_outstanding = (
+        loan.current_principal + unpaid_interest
+    )
 
     if total_outstanding <= Decimal('0.01'):
+
         loan.status = 'completed'
         loan.current_principal = Decimal('0')
         loan.balance = Decimal('0')
-        # Delete associated livestock
+
         if loan.livestock:
             livestock = loan.livestock
             loan.livestock_id = None
@@ -608,7 +775,7 @@ def _loan_summary(loan):
         period_already_paid = period_prepaid >= period_interest - Decimal('0.01')
 
     if loan.repayment_plan == 'weekly' and loan.interest_rate > 0:
-        unpaid_total = max(Decimal('0'), period_interest - period_prepaid)
+        unpaid_total = max(Decimal('0'), period_interest)
     else:
         unpaid_total = max(Decimal('0'), loan.accrued_interest - loan.interest_paid)
 

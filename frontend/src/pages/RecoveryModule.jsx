@@ -8,7 +8,7 @@ import { financialAPI } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { useSessionTimeout } from '../components/hooks/useSessionTimeout';
 import { io } from 'socket.io-client';
-import { 
+import {
  generateTransactionReceipt,
  generateClientStatement,
  generateLoanAgreementPDF,
@@ -21,7 +21,7 @@ import {
  generateManualNextOfKinConsentPDF,
  generateLoanRenewalAgreementAutoPDF,
  generateManualLoanRenewalAgreementPDF,
- generateManualRecoveryReportPDF, 
+ generateManualRecoveryReportPDF,
  generateLoanWaiverAgreementAutoPDF } from "../components/admin/ReceiptPDF";
 import RecoverySidebar from '../components/recovery/RecoverySidebar';
 import Toast, { showToast } from '../components/common/Toast';
@@ -192,7 +192,7 @@ function RecoveryModule() {
   const API_BASE = import.meta.env.VITE_API_BASE_URL ||
     (window.location.hostname === 'localhost'
       ? 'http://localhost:5000/api'
-      : 'https://nagolie-backend.onrender.com/api');    
+      : 'https://nagolie-backend.onrender.com/api');
 
   // ---------- Director / Utilities state ----------
   const [directorSection, setDirectorSection] = useState("recovery");
@@ -362,7 +362,7 @@ function RecoveryModule() {
   const commentUnreadsInitializedRef = useRef(false);
   const messagesUnreadInitializedRef = useRef(false);
   const applicationsInitializedRef   = useRef(false);
-  
+
   const fetchBadDebtLoans = async () => {
     try {
       const res = await recoveryAPI.getBadDebtLoans();
@@ -415,7 +415,7 @@ function RecoveryModule() {
       setBadDebtLoanName('');
     }
   };
-  
+
   const fetchPendingRequestsCount = async () => {
     try {
       const res = await salaryAPI.getAdvanceRequests();
@@ -846,7 +846,7 @@ function RecoveryModule() {
 
   const filterInvestorTransactions = () => {
     let filtered = [...investorTransactions];
-    
+
     // search filter
     if (investorTransactionSearch) {
       const term = investorTransactionSearch.toLowerCase();
@@ -1057,7 +1057,7 @@ function RecoveryModule() {
       borrowedAmount: loan.current_principal || loan.principal_amount || 0, // For consistency
       current_principal: loan.current_principal || loan.principal_amount || 0,
       repayment_plan: loan.repayment_plan,
-      interest_rate: loan.interest_rate, 
+      interest_rate: loan.interest_rate,
       unpaidInterest: loan.accrued_interest || 0,
     };
     setSelectedClient(clientForTopup);
@@ -1176,7 +1176,7 @@ function RecoveryModule() {
       showToast.error(error.message);
     }
   };
-  
+
   const handleClaimOwnership = async (client) => {
     try {
       const response = await adminAPI.claimOwnership({
@@ -1305,20 +1305,39 @@ function RecoveryModule() {
   const [newRenewalPlan, setNewRenewalPlan] = useState('weekly');
 
   const openRenewalModal = (loan) => {
-    const principal = Number(loan.current_principal || loan.currentPrincipal || loan.borrowedAmount || 0);
-    const isWeekly = loan.repayment_plan === 'weekly';
-    const totalBalance = isWeekly ? principal + principal * 0.30 : principal + Number(loan.accrued_interest || 0);
+    const principal = Number(
+      loan.current_principal ??
+      loan.currentPrincipal ??
+      loan.borrowedAmount ??
+      0
+    );
+
+    const totalBalance = Number(
+      loan.total_outstanding ??
+      loan.total_balance ??
+      (
+        principal +
+        Number(
+          loan.unpaid_interest ??
+          loan.unpaidInterest ??
+          loan.accrued_interest ??
+          0
+        )
+      )
+    );
+
     setNewRenewalPrincipal(totalBalance);
     setNewRenewalPlan(loan.repayment_plan || 'weekly');
     setRenewalLoan(loan);
-    setShowRenewalModal(true);
 
-    // NEW — reset collateral block
+    // Reset collateral fields for the new renewal
     setRenewalAddCollateral(false);
     setRenewalCollateralType('cattle');
     setRenewalCollateralCount('');
     setRenewalCollateralValue('');
     setRenewalCollateralImages([]);
+
+    setShowRenewalModal(true);
   };
 
   // ---------- Original recovery handlers (unchanged) ----------
@@ -1476,7 +1495,7 @@ function RecoveryModule() {
 
   const formatClockTime = (date) => date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
   const formatClockDate = (date) => date.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  
+
   const lastSoundPlayedRef = useRef(0);
 
   const playSound = (force = false, source = 'unknown') => {
@@ -1500,7 +1519,7 @@ function RecoveryModule() {
     } catch (err) {
       console.warn(`[sound] exception (source=${source}):`, err);
     }
-  };  
+  };
 
   // ---------- Notification helpers ----------
 const persistDismissedNotifs = () => {
@@ -1598,7 +1617,7 @@ const clearAllNotifications = () => {
 };
 
 const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0);
-  
+
   const fetchCommentUnreads = useCallback(async () => {
     try {
       const res = await recoveryAPI.getCommentUnreadCounts();
@@ -1630,7 +1649,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
       console.error(e);
     }
   }, []);
-  
+
   const fetchData = async () => {
     try {
       const res = await recoveryAPI.getRecoveryData();
@@ -1681,9 +1700,9 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
   const getChatStyle = (i) => isMobile
     ? { position:'fixed', top:0, left:0, width:'100vw', height:'100vh', zIndex:1050+i, borderRadius:0 }
     : { position:'fixed', bottom:20, left:20+i*(CHAT_WINDOW_WIDTH+CHAT_WINDOW_GAP), width:`${CHAT_WINDOW_WIDTH}px`, height:'500px', zIndex:1050+i };
-  
+
     const fmt = (v) => new Intl.NumberFormat('en-KE', { style:'currency', currency:'KES' }).format(Number(v)||0);
-  
+
 
   const fmtDate = (s) => {
     if (!s) return 'N/A';
@@ -1892,7 +1911,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
     fetchUnreadCount();
     fetchCommentUnreads();
     if (userRole === 'director') {
-      fetchDirectorTransactions();  
+      fetchDirectorTransactions();
     }
     const i1 = setInterval(fetchUnreadCount, 5000);
     const i2 = setInterval(fetchCommentUnreads, 5000);
@@ -1907,7 +1926,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
       fetchData();
       // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [directorSection]);
-  
+
    // Load dismissed-notification state for this user
   useEffect(() => {
     if (!user?.id) return;
@@ -2079,7 +2098,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
       fetchInvestors();
     }
   }, [userRole]);
-  
+
   useEffect(() => {
     if (!['director', 'secretary', 'client_relations_officer','hr_manager','valuer'].includes(userRole)) return;
 
@@ -2328,7 +2347,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                 userRole={userRole}
                 pendingApplications={pendingApplicationsCount}
                 reportsNotifications={notifications.filter(n => n.type === 'director_remark').length}
-                user={user} 
+                user={user}
               />
             </div>
 
@@ -2395,7 +2414,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       </div>
                     </div>
                   )}
-            
+
                   {/* ORIGINAL RECOVERY MODULE (for director)*/}
                   {directorSection === 'recovery' && (
                     <>
@@ -2526,7 +2545,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       {Object.keys(filteredData).length > 0 && (() => { const t = overallTotals(); return (<div className="card mt-2 mb-4"><div className="card-header bg-dark"><h5 className="mb-0 text-white">Overall Totals</h5></div><div className="card-body"><div className="row text-center"><div className="col-md-3"><p className="mb-1 text-muted fw-bold">Initial Principal</p><h5>{fmt(t.principal)}</h5></div><div className="col-md-3"><p className="mb-1 text-muted fw-bold">Current Principal</p><h5>{fmt(t.curPrincipal)}</h5></div><div className="col-md-3"><p className="mb-1 text-muted fw-bold">Periodic Interest</p><h5>{fmt(t.interest)}</h5></div><div className="col-md-3"><p className="mb-1 text-muted fw-bold">Accrued (Unpaid)</p><h5 className="text-danger">{fmt(t.accrued)}</h5></div></div><div className="row mt-3 pt-2 border-top text-center"><div className="col-12"><p className="mb-1 text-muted fw-bold">Total Owed (Current Principal + Accrued Interest)</p><h3 className="text-primary">{fmt(t.curPrincipal + t.accrued)}</h3></div></div></div></div>); })()}
                     </>
                   )}
-            
+
                   {/* APPLICATIONS SECTION */}
                   {directorSection === 'applications' && (
                     <div id="applications-section" className="content-section">
@@ -2555,7 +2574,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           </button>
                         </li>
                       </ul>
-                          
+
                       {/* Pending Applications Tab */}
                       {applicationsTab === 'pending' && (
                         <>
@@ -2663,7 +2682,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           )}
                         </>
                       )}
-            
+
                       {/* Approved Loans Tab */}
                       {applicationsTab === 'approved' && (
                         <>
@@ -2698,8 +2717,8 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   {approvedLoans.length === 0 ? "No Approved Loans" : "No Loans Match Your Filters"}
                                 </h5>
                                 <p className="text-muted">
-                                  {approvedLoans.length === 0 
-                                    ? "No approved loans found." 
+                                  {approvedLoans.length === 0
+                                    ? "No approved loans found."
                                     : "Try adjusting your search or date criteria."}
                                 </p>
                               </div>
@@ -2740,7 +2759,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   },
                                 },
                                 { header: "Payment Plan", render: row => row.repayment_plan === 'daily' ? 'Daily (4.5%)' : 'Weekly (30%)' },
-                                
+
                                 ...((userRole === 'director' || user?.username?.toLowerCase() === 'annie')
                                   ? []
                                   : [{
@@ -2766,19 +2785,19 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                       }}>
                                       <i className="fas fa-eye"></i>
                                     </button>
-                                    <button 
-                                      className="btn btn-outline-success" 
+                                    <button
+                                      className="btn btn-outline-success"
                                       onClick={async () => {
                                       await generateLoanAgreementPDF({ ...row, repaymentPlan: row.repayment_plan });
                                       showToast.success("Agreement downloaded");
                                       }}
                                       title="Download loan agreement"
                                       >
-                                      
+
                                       <i className="fas fa-download"></i>
                                     </button>
-                                    <button 
-                                      className="btn btn-outline-warning" 
+                                    <button
+                                      className="btn btn-outline-warning"
                                       onClick={async (e) => {
                                         e.stopPropagation();
                                         try {
@@ -2803,23 +2822,23 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       )}
                     </div>
                   )}
-            
+
                   {/* PAYMENT STATS SECTION */}
                   {directorSection === 'payment-stats' && (
                     <div id="payment-stats-section" className="content-section">
                       <div className="d-flex justify-content-between align-items-center mb-4">
                         <h2>Payment Statistics</h2>
                         <div className="d-flex gap-2">
-                          <input 
-                            type="text" 
-                            className="form-control" 
-                            placeholder="Search by name or phone..." 
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Search by name or phone..."
                             value={paymentStatsSearch}
-                            onChange={e => setPaymentStatsSearch(e.target.value)} 
+                            onChange={e => setPaymentStatsSearch(e.target.value)}
                           />
-                          <select 
-                            className="form-select" 
-                            value={paymentStatsStatus} 
+                          <select
+                            className="form-select"
+                            value={paymentStatsStatus}
                             onChange={e => setPaymentStatsStatus(e.target.value)}
                           >
                             <option value="all">All</option>
@@ -2841,14 +2860,14 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                         ) : (
                           (() => {
                             const filteredStats = paymentStats.payment_stats.filter(stat => {
-                              if (paymentStatsSearch) { 
-                                const term = paymentStatsSearch.toLowerCase(); 
-                                if (!stat.name?.toLowerCase().includes(term) && !stat.phone?.toLowerCase().includes(term)) return false; 
+                              if (paymentStatsSearch) {
+                                const term = paymentStatsSearch.toLowerCase();
+                                if (!stat.name?.toLowerCase().includes(term) && !stat.phone?.toLowerCase().includes(term)) return false;
                               }
-                              if (paymentStatsStatus !== 'all') { 
-                                  if (paymentStatsStatus === 'active' && stat.status !== 'active') return false; 
-                                  if (paymentStatsStatus === 'completed' && stat.status !== 'completed') return false; 
-                                  if (paymentStatsStatus === 'claimed' && stat.status !== 'claimed') return false; 
+                              if (paymentStatsStatus !== 'all') {
+                                  if (paymentStatsStatus === 'active' && stat.status !== 'active') return false;
+                                  if (paymentStatsStatus === 'completed' && stat.status !== 'completed') return false;
+                                  if (paymentStatsStatus === 'claimed' && stat.status !== 'claimed') return false;
                               }
                               return true;
                             });
@@ -2857,7 +2876,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                 <i className="fas fa-chart-bar fa-3x text-muted mb-3"></i>
                                 <h5 className="text-muted">No Payment Data</h5>
                                 <p className="text-muted">
-                                  {paymentStats.payment_stats.length === 0 
+                                  {paymentStats.payment_stats.length === 0
                                     ? "No principal payments have been recorded yet."
                                     : "No results match your filters."}
                                 </p>
@@ -2887,8 +2906,8 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   render: row => (
                                     <div className="btn-group btn-group-sm">
                                       {/* Statement download button (existing) */}
-                                      <button 
-                                        className="btn btn-sm btn-outline-info" 
+                                      <button
+                                        className="btn btn-sm btn-outline-info"
                                         onClick={async () => {
                                           const clientForStatement = {
                                             name: row.name,
@@ -2909,7 +2928,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                       >
                                         <i className="fas fa-download"></i>
                                       </button>
-                                      
+
                                       {/* NEW: Thank‑You button – only for completed loans */}
                                       {row.status === 'completed' && (
                                         <button
@@ -2933,29 +2952,29 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       </div></div>
                     </div>
                   )}
-            
+
                   {/* TRANSACTIONS SECTION */}
                   {directorSection === 'transactions' && (
                     <div id="transactions-section" className="content-section">
                       <div className="d-flex justify-content-between align-items-center mb-4">
                         <h2>Transaction Monitoring</h2>
                         <div className="d-flex gap-2">
-                          <input 
-                            type="date" 
-                            className="form-control" 
+                          <input
+                            type="date"
+                            className="form-control"
                             value={transactionDate}
                             onChange={(e) => setTransactionDate(e.target.value)}
                           />
-                          <input 
-                            type="text" 
-                            className="form-control" 
-                            placeholder="Search transactions..." 
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Search transactions..."
                             value={transactionSearch}
                             onChange={(e) => setTransactionSearch(e.target.value)}
                           />
                         </div>
                       </div>
-                  
+
                       <div className="card">
                         <div className="card-body">
                           {transactionsLoading ? (
@@ -2980,8 +2999,8 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   {transactions.length === 0 ? "No Transactions" : "No Transactions Match Your Filters"}
                                 </h5>
                                 <p className="text-muted">
-                                  {transactions.length === 0 
-                                    ? "Transactions will appear here when payments are processed." 
+                                  {transactions.length === 0
+                                    ? "Transactions will appear here when payments are processed."
                                     : "Try adjusting your search or date criteria."}
                                 </p>
                               </div>
@@ -2990,14 +3009,14 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                 columns={[
                                   { header: "Date", render: row => formatDate(row.createdAt || row.date || row.created_at) },
                                   { header: "Client", field: "clientName" },
-                                  { 
-                                    header: "Type", 
+                                  {
+                                    header: "Type",
                                     render: row => {
                                       const type = row.type || '';
                                       const paymentType = row.payment_type || '';
                                       let displayType = type.charAt(0).toUpperCase() + type.slice(1);
                                       if (type === 'payment') {
-                                        displayType = paymentType === 'principal' ? 'Principal Payment' : 
+                                        displayType = paymentType === 'principal' ? 'Principal Payment' :
                                                       paymentType === 'interest' ? 'Interest Payment' : 'Payment';
                                       }
                                       let badgeClass = 'bg-success';
@@ -3010,22 +3029,22 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                     }
                                   },
                                   { header: "Amount", render: row => fmt(row.amount) },
-                                  { 
-                                    header: "Method", 
+                                  {
+                                    header: "Method",
                                     render: row => (
                                       <span className={`badge ${row.method === "mpesa" ? "bg-info" : "bg-secondary"}`}>
                                         {row.method?.toUpperCase() || 'CASH'}
                                       </span>
                                     )
                                   },
-                                  { 
-                                    header: "Status", 
+                                  {
+                                    header: "Status",
                                     render: row => <span className="badge bg-success">{row.status || 'Completed'}</span>
                                   },
                                   {
                                     header: "Actions",
                                     render: row => (
-                                      <button 
+                                      <button
                                         className="btn btn-sm btn-outline-info"
                                         onClick={async () => {
                                           await generateTransactionReceipt(row);
@@ -3046,7 +3065,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       </div>
                     </div>
                   )}
-            
+
                   {/* LIVESTOCK GALLERY SECTION */}
                   {directorSection === 'gallery' && (
                     <div id="gallery-section" className="content-section">
@@ -3056,23 +3075,23 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           <i className="fas fa-plus me-1"></i>Add Livestock
                         </button>
                       </div>
-                  
+
                       {/* Search and Filter Section */}
                       <div className="row g-3 mb-4">
                         <div className="col-12 col-md-4 col-lg-3">
                           <label className="form-label small text-muted mb-1">Search</label>
-                          <input 
-                            type="text" 
-                            className="form-control" 
-                            placeholder="Search by name, phone, ID..." 
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Search by name, phone, ID..."
                             value={livestockSearch}
                             onChange={(e) => setLivestockSearch(e.target.value)}
                           />
                         </div>
                         <div className="col-12 col-md-4 col-lg-3">
                           <label className="form-label small text-muted mb-1">Livestock Type</label>
-                          <select 
-                            className="form-select" 
+                          <select
+                            className="form-select"
                             value={livestockTypeFilter}
                             onChange={(e) => setLivestockTypeFilter(e.target.value)}
                           >
@@ -3085,8 +3104,8 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                         </div>
                         <div className="col-12 col-md-4 col-lg-3">
                           <label className="form-label small text-muted mb-1">Status</label>
-                          <select 
-                            className="form-select" 
+                          <select
+                            className="form-select"
                             value={livestockStatusFilter}
                             onChange={(e) => setLivestockStatusFilter(e.target.value)}
                           >
@@ -3099,7 +3118,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                         </div>
                         <div className="col-12 col-md-4 col-lg-3 d-flex align-items-end">
                           {(livestockSearch || livestockTypeFilter !== 'all' || livestockStatusFilter !== 'all') && (
-                            <button 
+                            <button
                               className="btn btn-outline-danger w-100"
                               onClick={() => {
                                 setLivestockSearch('');
@@ -3112,7 +3131,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           )}
                         </div>
                       </div>
-                        
+
                       {livestockLoading ? (
                         <div className="text-center py-5">
                           <div className="spinner-border text-primary" role="status">
@@ -3141,14 +3160,14 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   return false;
                                 }
                               }
-                            
+
                               // Livestock type filter
                               if (livestockTypeFilter !== 'all') {
                                 if (item.type?.toLowerCase() !== livestockTypeFilter.toLowerCase()) {
                                   return false;
                                 }
                               }
-                            
+
                               // Status filter
                               if (livestockStatusFilter !== 'all') {
                                 switch(livestockStatusFilter) {
@@ -3172,22 +3191,22 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                     break;
                                 }
                               }
-                            
+
                               return true;
                             });
-                          
+
                             return filteredLivestock.length === 0 ? (
                               <div className="card">
                                 <div className="card-body text-center py-5">
                                   <i className="fas fa-search fa-3x text-muted mb-3"></i>
                                   <h5 className="text-muted">No Livestock Found</h5>
                                   <p className="text-muted">
-                                    {livestock.length === 0 
-                                      ? "No livestock in the gallery yet." 
+                                    {livestock.length === 0
+                                      ? "No livestock in the gallery yet."
                                       : "No livestock match your search or filter criteria."}
                                   </p>
                                   {(livestockSearch || livestockTypeFilter !== 'all' || livestockStatusFilter !== 'all') && (
-                                    <button 
+                                    <button
                                       className="btn btn-outline-primary mt-2"
                                       onClick={() => {
                                         setLivestockSearch('');
@@ -3212,8 +3231,8 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                         <div className="d-flex justify-content-between align-items-center mb-2">
                                           <span className="h6 text-primary">{fmt(item.price)}</span>
                                           <span className={`badge ${
-                                            item.daysRemaining > 1 ? 'bg-warning' : 
-                                            item.daysRemaining === 1 ? 'bg-info' : 
+                                            item.daysRemaining > 1 ? 'bg-warning' :
+                                            item.daysRemaining === 1 ? 'bg-info' :
                                             'bg-success'
                                           }`}>
                                             {item.availableInfo}
@@ -3235,19 +3254,19 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                           </small>
                                         )}
                                         <div className="mt-auto">
-                                          <button 
+                                          <button
                                             className="btn btn-sm btn-outline-primary me-2"
                                             onClick={() => handleEditLivestock(item)}
                                           >
                                             <i className="fas fa-edit"></i> Edit
                                           </button>
-                                          <button 
+                                          <button
                                             className="btn btn-sm btn-outline-info me-2"
                                             onClick={() => openShareModal(item)}
                                           >
                                             <i className="fas fa-share-alt"></i> Share
                                           </button>
-                                          <button 
+                                          <button
                                             className="btn btn-sm btn-outline-danger"
                                             onClick={() => confirmDeleteLivestock(item.id)}
                                           >
@@ -3265,7 +3284,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       )}
                     </div>
                   )}
-            
+
                   {/* COMPANY GALLERY SECTION */}
                   {directorSection === 'company-gallery' && (
                     <AdminCompanyGallery />
@@ -3377,7 +3396,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                           <td className="text-danger">{fmt(totals.unpaidInterest)}</td>
                                           <td colSpan="2"></td>
                                         </tr>
-                                    
+
                                         {/* Grand Total row — 10 + 1 + 2 = 13 */}
                                         <tr className="table-light">
                                           <td colSpan="10" className="text-end fw-bold">Grand Total (Principal + Interest)</td>
@@ -3395,12 +3414,12 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       )}
                     </div>
                   )}
-            
+
                   {/* REPORT MANAGEMENT SECTION */}
                   {directorSection === 'report-management' && (
                     <ReportManagement />
                   )}
-            
+
                   {/* INVESTORS SECTION */}
                   {directorSection === 'investors' && (
                     <div id="investors-section" className="content-section">
@@ -3421,7 +3440,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           </button>
                         )}
                       </div>
-                      
+
                       {!isInvestorSectionAuthenticated ? (
                         <div className="text-center py-5">
                           <i className="fas fa-lock fa-3x text-muted mb-3"></i>
@@ -3454,7 +3473,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                               </button>
                             </li>
                           </ul>
-                      
+
                           {/* Investors Tab */}
                           {investorTab === "investors" && (
                             <>
@@ -3483,7 +3502,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   </select>
                                 </div>
                               </div>
-                          
+
                               {investorsLoading ? (
                                 <div className="text-center py-5"><div className="spinner-border text-primary"></div></div>
                               ) : filterInvestors().length === 0 ? (
@@ -3572,7 +3591,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                               )}
                             </>
                           )}
-            
+
                           {/* Transactions Tab */}
                           {investorTab === "transactions" && (
                             <>
@@ -3597,7 +3616,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   />
                                 </div>
                               </div>
-                          
+
                               {investorTransactionsLoading ? (
                                 <div className="text-center py-5"><div className="spinner-border text-primary"></div></div>
                               ) : filterInvestorTransactions().length === 0 ? (
@@ -3653,10 +3672,10 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       )}
                     </div>
                   )}
-            
+
                   {/* UTILITIES */}
                   {directorSection === 'utilities' && <UtilitiesPanel userRole={userRole} restrictedMode={true} />}
-                
+
                   {/* REPORTS */}
                   {directorSection === 'reports' && (
                     userRole === 'valuer'
@@ -3665,7 +3684,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                         ? <AnnieReportsTabs />
                         : <ReportsPanel />
                   )}
-                
+
                   {/* MODALS (identical to AdminPanel)*/}
                   {showApplicationModal && selectedApplication && (
                     <Modal isOpen={showApplicationModal} onClose={() => setShowApplicationModal(false)} title="Application Details" size="lg">
@@ -3792,11 +3811,11 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
 
                   {/* COMPANY PROFILE */}
                   {directorSection === 'company-profile' && <CompanyProfile />}
-            
+
                   {showApprovalModal && applicationToApprove && (
                     <LoanApprovalModal isOpen={showApprovalModal} onClose={() => setShowApprovalModal(false)} onApprove={(loanId, fundingData) => handleApplicationAction(loanId, 'approve', fundingData)} application={applicationToApprove} investors={investors} loading={approvingLoan} />
                   )}
-            
+
                   {showImageModal && selectedImage && (
                     <Modal isOpen={showImageModal} onClose={() => { setShowImageModal(false); setSelectedImage(null); }} title="Livestock Photo" size="lg"><div className="text-center"><img src={selectedImage} alt="Livestock" className="img-fluid rounded" style={{ maxHeight:'70vh' }} /></div></Modal>
                   )}
@@ -3814,7 +3833,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       </form>
                     </Modal>
                   )}
-            
+
                   {showEditLivestockModal && editingLivestock && (
                     <Modal isOpen={showEditLivestockModal} onClose={() => { setShowEditLivestockModal(false); setEditingLivestock(null); setSelectedImages([]); }} title="Edit Livestock" size="lg">
                       <form onSubmit={handleUpdateLivestock}>
@@ -3827,9 +3846,9 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       </form>
                     </Modal>
                   )}
-            
+
                   {showShareLinkModal && <ShareLinkModal isOpen={showShareLinkModal} onClose={() => setShowShareLinkModal(false)} shareLinkData={shareLinkData} />}
-                  
+
                   {showViewInvestorModal && selectedInvestor && (
                     <Modal isOpen={showViewInvestorModal} onClose={() => { setShowViewInvestorModal(false); setSelectedInvestor(null); }} title="Investor Details" size="lg">
                       <div className="row">
@@ -3840,7 +3859,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       <div className="d-flex gap-2 justify-content-end mt-4"><button className="btn btn-success" onClick={() => generateInvestorAgreementPDF(selectedInvestor)}>Download Agreement</button><button className="btn btn-secondary" onClick={() => { setShowViewInvestorModal(false); setSelectedInvestor(null); }}>Close</button></div>
                     </Modal>
                   )}
-            
+
                   {showEditInvestorModal && editingInvestor && (
                     <Modal isOpen={showEditInvestorModal} onClose={() => { setShowEditInvestorModal(false); setEditingInvestor(null); }} title="Edit Investor" size="md">
                       <div className="mb-3"><label className="form-label">Full Name *</label><input type="text" className="form-control" value={updatedInvestor.name} onChange={e => setUpdatedInvestor({...updatedInvestor, name: e.target.value})} required /></div>
@@ -3860,7 +3879,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                   {showDeleteInvestorModal && investorToDelete && (
                     <ConfirmationDialog isOpen={showDeleteInvestorModal} onClose={() => setShowDeleteInvestorModal(false)} onConfirm={confirmDeleteInvestor} title="Delete Investor" message={`Are you sure you want to delete ${investorToDelete.name}'s account? This action will permanently remove all investor data.`} confirmText="Delete" confirmColor="danger" />
                   )}
-            
+
                   {showProcessReturnModal && selectedInvestorForReturn && (
                     <Modal isOpen={showProcessReturnModal} onClose={() => setShowProcessReturnModal(false)} title={isTopupAdjustmentMode ? "Top Up/Adjust Investment" : "Process Investor Return"} size="md">
                       <div className="mb-3"><label className="form-label">Investor Name</label><input type="text" className="form-control" value={selectedInvestorForReturn.name} readOnly /></div>
@@ -3889,7 +3908,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       <div className="d-flex gap-2"><button className="btn btn-primary" onClick={handleProcessAction}>{isTopupAdjustmentMode ? (adjustmentType === "topup" ? "Process Top Up" : "Adjust Investment") : "Process Return"}</button><button className="btn btn-secondary" onClick={() => setShowProcessReturnModal(false)}>Cancel</button></div>
                     </Modal>
                   )}
-            
+
                   {showInvestorLoginModal && (
                     <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor:'rgba(0,0,0,0.5)', zIndex:1050, position:'fixed', top:0, left:0, width:'100%', height:'100%' }}>
                       <div className="modal-dialog modal-dialog-centered">
@@ -3900,11 +3919,11 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       </div>
                     </div>
                   )}
-            
+
                   {showDeleteConfirmation && (
                     <ConfirmationDialog isOpen={showDeleteConfirmation} onClose={() => setShowDeleteConfirmation(false)} onConfirm={handleDeleteLivestock} title="Delete Livestock" message="Are you sure you want to delete this livestock? This action cannot be undone." confirmText="Delete" confirmColor="danger" />
                   )}
-            
+
                   {showShareModal && sharingLivestock && (
                     <Modal isOpen={showShareModal} onClose={() => { setShowShareModal(false); setSharingLivestock(null); setShareMessage(''); }} title="Share Livestock" size="md">
                       <div className="mb-3"><label className="form-label">Livestock</label><input type="text" className="form-control" value={sharingLivestock.title || 'Untitled'} readOnly /></div>
@@ -3914,7 +3933,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       <div className="d-flex gap-2"><button type="button" className="btn btn-secondary" onClick={() => { setShowShareModal(false); setSharingLivestock(null); }}>Close</button></div>
                     </Modal>
                   )}
-            
+
                   {/* Top-up/Adjustment Modal */}
                   {showTopupModal && selectedClient && (
                     <Modal
@@ -3940,7 +3959,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           readOnly
                         />
                       </div>
-                    
+
                       <div className="mb-3">
                         <label className="form-label">Current Principal</label>
                         <input
@@ -3950,7 +3969,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           readOnly
                         />
                       </div>
-                    
+
                       {/* Current Unpaid Interest – shown only for top‑up mode */}
                       {isTopupMode && (
                         <div className="mb-3">
@@ -3992,7 +4011,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           </label>
                         </div>
                       </div>
-                    
+
                       {isTopupMode ? (
                         <div className="mb-3">
                           <label htmlFor="topupAmount" className="form-label">
@@ -4036,14 +4055,14 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           ? currentPrincipal + parseFloat(topupAmount || 0)
                           : parseFloat(adjustmentAmount || 0);
                         const periodInterest = newPrincipal * interestRate;
-                      
+
                         // ✅ For adjustment: no previous unpaid interest (backend resets it)
                         const currentUnpaidInterest = isTopupMode
                           ? Number(selectedClient.unpaidInterest || selectedClient.unpaid_interest || 0)
                           : 0;
-                      
+
                         const totalBalance = newPrincipal + currentUnpaidInterest + periodInterest;
-                      
+
                         return (
                           <div className="alert alert-info">
                             <h6>Calculation Preview:</h6>
@@ -4078,7 +4097,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           <option value="mpesa">M-Pesa</option>
                         </select>
                       </div>
-                    
+
                       {topupMethod === 'mpesa' && (
                         <div className="mb-3">
                           <label htmlFor="topupReference" className="form-label">
@@ -4110,7 +4129,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           rows="3"
                         />
                       </div>
-                    
+
                       {/* Dynamic warning message */}
                       <div className="alert alert-warning">
                         <i className="fas fa-exclamation-triangle me-2"></i>
@@ -4118,7 +4137,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                         The {selectedClient.repayment_plan === 'daily' ? 'daily (4.5% per day)' : 'weekly (30% per week)'} interest will be recalculated on the new principal.
                         {!isTopupMode && ' Prepaid interest markers will be reset.'}
                       </div>
-                    
+
                       <div className="d-flex gap-2">
                         <button
                           type="button"
@@ -4147,7 +4166,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       </div>
                     </Modal>
                   )}
-            
+
                   {showMpesaModal && selectedClient && (
                     <Modal isOpen={showMpesaModal} onClose={() => { setShowMpesaModal(false); setSelectedClient(null); setMpesaAmount(""); setPaymentStatus(''); }} title="Process M-Pesa Payment" size="md">
                       <div className="mb-3"><label className="form-label">Client Name</label><input type="text" className="form-control" value={selectedClient.name || 'N/A'} readOnly /></div>
@@ -4160,7 +4179,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       <div className="d-flex gap-2"><button type="button" className="btn btn-success" onClick={handleMpesaPayment} disabled={sendingStk || !mpesaAmount}>{sendingStk ? <><span className="spinner-border spinner-border-sm me-2"></span>Sending...</> : <><i className="fas fa-mobile-alt me-2"></i>Send STK Push</>}</button><button type="button" className="btn btn-secondary" onClick={() => setShowMpesaModal(false)}>Cancel</button></div>
                     </Modal>
                   )}
-            
+
                   {showPaymentModal && selectedClient && (
                     <Modal isOpen={showPaymentModal} onClose={() => { setShowPaymentModal(false); setSelectedClient(null); setMpesaReference(""); }} title="Process Payment" size="md">
                       <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.target); handlePayment({ amount: fd.get('amount'), method: fd.get('method'), notes: fd.get('notes') }); }}>
@@ -4178,7 +4197,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       </form>
                     </Modal>
                   )}
-            
+
                   {showActionModal && selectedClient && (
                     <AdminTakeActionModal
                       client={selectedClient}
@@ -4187,13 +4206,13 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       onClaimOwnership={handleClaimOwnership}
                     />
                   )}
-            
+
                   {showSmsModal && (
                     <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor:'rgba(0,0,0,0.5)' }}>
                       <div className="modal-dialog modal-dialog-centered"><div className="modal-content"><div className="modal-header"><h5 className="modal-title">SMS Reminder</h5><button type="button" className="btn-close" onClick={() => setShowSmsModal(false)}></button></div><div className="modal-body"><div className="alert alert-info">SMS API coming soon. Copy the message below.</div><div className="mb-3"><label className="form-label">Recipient Phone:</label><input type="tel" className="form-control mb-3" value={smsPhone} onChange={e => setSmsPhone(e.target.value)} placeholder="+254712345678" /><label className="form-label">Message:</label><textarea className="form-control" value={smsMessage} onChange={e => setSmsMessage(e.target.value)} rows="5" /></div></div><div className="modal-footer"><button className="btn btn-secondary" onClick={() => setShowSmsModal(false)}>Cancel</button><button className="btn btn-outline-primary" onClick={() => { navigator.clipboard.writeText(smsMessage); showToast.success("Copied!"); }}>Copy Message</button><button className="btn btn-success" onClick={() => { const phone = smsPhone.trim(); if (!phone) { showToast.error("Enter phone number"); return; } window.location.href = `sms:${phone}?body=${encodeURIComponent(smsMessage)}`; }}>Open in SMS App</button></div></div></div>
                     </div>
                   )}
-            
+
                   {showRenewalModal && renewalLoan && (
                     <Modal
                       isOpen={showRenewalModal}
@@ -4210,17 +4229,30 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       size="md"
                     >
                       {(() => {
-                        const principal = Number(renewalLoan.current_principal || renewalLoan.currentPrincipal || renewalLoan.borrowedAmount || 0);
-                        const isWeekly = renewalLoan.repayment_plan === 'weekly';
-                        const totalBalance = isWeekly
-                          ? principal + principal * 0.30
-                          : principal + Number(renewalLoan.accrued_interest || 0);
-                      
+                        const principal = Number(
+                          renewalLoan.current_principal ??
+                          renewalLoan.currentPrincipal ??
+                          renewalLoan.borrowedAmount ??
+                          0
+                        );
+
+                        const unpaidInterest = Number(
+                          renewalLoan.unpaid_interest ??
+                          renewalLoan.unpaidInterest ??
+                          renewalLoan.accrued_interest ??
+                          0
+                        );
+
+                        const totalBalance = Number(
+                          renewalLoan.total_outstanding ??
+                          renewalLoan.total_balance ??
+                          (principal + unpaidInterest)
+                        );
                         // Preview due date based on selected plan
                         const previewDueDate = new Date();
                         previewDueDate.setDate(previewDueDate.getDate() + (newRenewalPlan === 'daily' ? 14 : 7));
                         const interestRateDisplay = newRenewalPlan === 'daily' ? '4.5% per day (simple)' : '30% per week (compound)';
-                      
+
                         return (
                           <>
                             <div className="mb-3">
@@ -4247,14 +4279,14 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                 </button>
                               </div>
                             </div>
-                                
+
                             {renewalType === 'renew' && (
                               <>
                                 <div className="alert alert-warning">
                                   <i className="fas fa-file-pdf me-2"></i>
                                   Download and have the client sign the renewal agreement before confirming renewal.
                                 </div>
-                            
+
                                 <div className="mb-3">
                                   <label className="form-label">New Principal Amount (KES)</label>
                                   <input
@@ -4268,7 +4300,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   />
                                   <small className="text-muted">Default: {fmt(totalBalance)}</small>
                                 </div>
-                            
+
                                 <div className="mb-3">
                                   <label className="form-label">Repayment Plan</label>
                                   <select
@@ -4280,13 +4312,13 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                     <option value="daily">Daily – 4.5% per day (simple)</option>
                                   </select>
                                 </div>
-                            
+
                                 <div className="alert alert-info">
                                   <strong>Preview:</strong><br/>
                                   Interest: {interestRateDisplay}<br/>
                                   Due date: {previewDueDate.toLocaleDateString()}
                                 </div>
-                            
+
                                 <div className="mb-3 border rounded p-3 bg-light">
                                   <div className="form-check">
                                     <input
@@ -4313,7 +4345,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                       )}
                                     </small>
                                   </div>
-                                    
+
                                   {renewalAddCollateral && (
                                     <div className="mt-3">
                                       <div className="row g-2 mb-2">
@@ -4341,7 +4373,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                           />
                                         </div>
                                       </div>
-                                  
+
                                       <div className="mb-2">
                                         <label className="form-label small fw-bold">Estimated Value (KES)</label>
                                         <input
@@ -4352,7 +4384,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                           placeholder="e.g., 15000"
                                         />
                                       </div>
-                                  
+
                                       <div className="mb-2">
                                         <label className="form-label small fw-bold">Photos</label>
                                         <input
@@ -4379,7 +4411,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                           </div>
                                         )}
                                       </div>
-                                      
+
                                       {renewalCollateralCount && (
                                         <div className="alert alert-info py-2 mb-0 small">
                                           <i className="fas fa-info-circle me-1"></i>
@@ -4393,7 +4425,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                     </div>
                                   )}
                                 </div>
-                            
+
                                 <div className="d-flex flex-column gap-2">
                                   <button
                                     className="btn btn-primary w-100"
@@ -4431,7 +4463,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                                   >
                                     <i className="fas fa-download me-2"></i>Download Agreement
                                   </button>
-                                  
+
                                   <button
                                     className="btn btn-success w-100"
                                     onClick={async () => {
@@ -4603,7 +4635,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                         <span><i className="fas fa-clock me-2"></i>{formatClockTime(currentDateTime)}</span>
                       </div>
                     </div>
-                                
+
                     {/* RECOVERY MODULE (tables) – only shown when directorSection === 'recovery' */}
                     {directorSection === 'recovery' && (
                       <>
@@ -4628,7 +4660,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                             <i className="fas fa-store me-1"></i> Emarti Branch (Imaroro Ward)
                           </button>
                         </div>
-                    
+
                         {/* search card */}
                         <div className="card mb-4 shadow-sm">
                           <div className="card-body">
@@ -4688,7 +4720,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                             )}
                           </div>
                         </div>
-                          
+
                         {/* Day tables */}
                         {Object.keys(filteredData).length === 0 && (
                           <div className="text-center py-5">
@@ -4870,7 +4902,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
 
                     {/* Petty Cash */}
                     {directorSection === 'petty-cash' && <PettyCashManagement />}
-          
+
                     {/* Valuer Reports Section */}
                     {directorSection === 'reports' && <ValuerPanel />}
                   </>
@@ -4883,7 +4915,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
         </div>
       )}
 
-      {/* ========== GLOBAL MODALS (chat, comment, action, renewal, settings) ========== */}          
+      {/* ========== GLOBAL MODALS (chat, comment, action, renewal, settings) ========== */}
       <ChatList
         isOpen={showChatList}
         onClose={() => setShowChatList(false)}
@@ -4910,7 +4942,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
             fetchUnreadCount();                   // sidebar total
             setChatListRefreshKey(k => k + 1);    // <-- new: notify ChatList
           }}
-          onGroupLeft={() => {                    
+          onGroupLeft={() => {
             setChatListRefreshKey(k => k + 1);    // force ChatList refetch → group vanishes
             fetchUnreadCount();                   // sidebar total also drops if group had unread
           }}
@@ -4962,17 +4994,30 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
           size="md"
         >
           {(() => {
-            const principal = Number(renewalLoan.current_principal || renewalLoan.currentPrincipal || renewalLoan.borrowedAmount || 0);
-            const isWeekly = renewalLoan.repayment_plan === 'weekly';
-            const totalBalance = isWeekly
-              ? principal + principal * 0.30
-              : principal + Number(renewalLoan.accrued_interest || 0);
-          
+              const principal = Number(
+                renewalLoan.current_principal ??
+                renewalLoan.currentPrincipal ??
+                renewalLoan.borrowedAmount ??
+                0
+              );
+
+              const unpaidInterest = Number(
+                renewalLoan.unpaid_interest ??
+                renewalLoan.unpaidInterest ??
+                renewalLoan.accrued_interest ??
+                0
+              );
+
+              const totalBalance = Number(
+                renewalLoan.total_outstanding ??
+                renewalLoan.total_balance ??
+                (principal + unpaidInterest)
+              );
             // Preview due date based on selected plan
             const previewDueDate = new Date();
             previewDueDate.setDate(previewDueDate.getDate() + (newRenewalPlan === 'daily' ? 14 : 7));
             const interestRateDisplay = newRenewalPlan === 'daily' ? '4.5% per day (simple)' : '30% per week (compound)';
-          
+
             return (
               <>
                 <div className="mb-3">
@@ -4999,14 +5044,14 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                     </button>
                   </div>
                 </div>
-                    
+
                 {renewalType === 'renew' && (
                   <>
                     <div className="alert alert-warning">
                       <i className="fas fa-file-pdf me-2"></i>
                       Download and have the client sign the renewal agreement before confirming renewal.
                     </div>
-                
+
                     <div className="mb-3">
                       <label className="form-label">New Principal Amount (KES)</label>
                       <input
@@ -5020,7 +5065,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       />
                       <small className="text-muted">Default: {fmt(totalBalance)}</small>
                     </div>
-                
+
                     <div className="mb-3">
                       <label className="form-label">Repayment Plan</label>
                       <select
@@ -5032,7 +5077,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                         <option value="daily">Daily – 4.5% per day (simple)</option>
                       </select>
                     </div>
-                
+
                     <div className="alert alert-info">
                       <strong>Preview:</strong><br/>
                       Interest: {interestRateDisplay}<br/>
@@ -5065,7 +5110,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           )}
                         </small>
                       </div>
-                        
+
                       {renewalAddCollateral && (
                         <div className="mt-3">
                           <div className="row g-2 mb-2">
@@ -5093,7 +5138,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                               />
                             </div>
                           </div>
-                      
+
                           <div className="mb-2">
                             <label className="form-label small fw-bold">Estimated Value (KES)</label>
                             <input
@@ -5104,7 +5149,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                               placeholder="e.g., 15000"
                             />
                           </div>
-                      
+
                           <div className="mb-2">
                             <label className="form-label small fw-bold">Photos</label>
                             <input
@@ -5131,7 +5176,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                               </div>
                             )}
                           </div>
-                          
+
                           {renewalCollateralCount && (
                             <div className="alert alert-info py-2 mb-0 small">
                               <i className="fas fa-info-circle me-1"></i>
@@ -5145,7 +5190,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                         </div>
                       )}
                     </div>
-                
+
                     <div className="d-flex flex-column gap-2">
                       <button
                         className="btn btn-primary w-100"
@@ -5183,7 +5228,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                       >
                         <i className="fas fa-download me-2"></i>Download Agreement
                       </button>
-                      
+
                       <button
                         className="btn btn-success w-100"
                         onClick={async () => {
@@ -5230,7 +5275,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                           ? <><span className="spinner-border spinner-border-sm me-2"></span>Processing...</>
                           : "Confirm Renewal"}
                       </button>
-                    
+
                     </div>
                   </>
                 )}
@@ -5361,7 +5406,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
                             const reader = new FileReader();
                             reader.onload = async (event) => {
                                 const base64 = event.target.result;
-                                await updateProfilePicture(base64);  
+                                await updateProfilePicture(base64);
                             };
                             reader.readAsDataURL(file);
                         }}
@@ -5418,9 +5463,9 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               </button>
             </form>
           </div>
-      
+
           <hr />
-          
+
           {/* change password */}
           <div className="mb-4">
             <h6 className="mb-3 fw-bold fs-5 text-center">Change Password</h6>
@@ -5475,7 +5520,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               </button>
             </form>
           </div>
-      
+
           <hr />
 
           {/* enable biometric login */}
@@ -5555,7 +5600,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               readOnly
             />
           </div>
-        
+
           <div className="mb-3">
             <label className="form-label">Current Principal</label>
             <input
@@ -5565,7 +5610,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               readOnly
             />
           </div>
-        
+
           {/* Current Unpaid Interest – shown only for top‑up mode */}
           {isTopupMode && (
             <div className="mb-3">
@@ -5578,7 +5623,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               />
             </div>
           )}
-        
+
           <div className="mb-3">
             <div className="form-check form-check-inline">
               <input
@@ -5607,7 +5652,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               </label>
             </div>
           </div>
-        
+
           {isTopupMode ? (
             <div className="mb-3">
               <label htmlFor="topupAmount" className="form-label">
@@ -5641,7 +5686,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               />
             </div>
           )}
-      
+
           {/* Dynamic Preview */}
           {(topupAmount > 0 || adjustmentAmount > 0) && (() => {
             const currentPrincipal = Number(selectedClient.current_principal || selectedClient.currentPrincipal || 0);
@@ -5651,14 +5696,14 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               ? currentPrincipal + parseFloat(topupAmount || 0)
               : parseFloat(adjustmentAmount || 0);
             const periodInterest = newPrincipal * interestRate;
-          
+
             // ✅ For adjustment: no previous unpaid interest (backend resets it)
             const currentUnpaidInterest = isTopupMode
               ? Number(selectedClient.unpaidInterest || selectedClient.unpaid_interest || 0)
               : 0;
-          
+
             const totalBalance = newPrincipal + currentUnpaidInterest + periodInterest;
-          
+
             return (
               <div className="alert alert-info">
                 <h6>Calculation Preview:</h6>
@@ -5677,7 +5722,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               </div>
             );
           })()}
-      
+
           <div className="mb-3">
             <label htmlFor="topupMethod" className="form-label">
               Disbursement Method <span className="text-danger">*</span>
@@ -5693,7 +5738,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               <option value="mpesa">M-Pesa</option>
             </select>
           </div>
-        
+
           {topupMethod === 'mpesa' && (
             <div className="mb-3">
               <label htmlFor="topupReference" className="form-label">
@@ -5711,7 +5756,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               />
             </div>
           )}
-      
+
           <div className="mb-3">
             <label htmlFor="topupNotes" className="form-label">
               Notes
@@ -5725,7 +5770,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
               rows="3"
             />
           </div>
-        
+
           {/* Dynamic warning message */}
           <div className="alert alert-warning">
             <i className="fas fa-exclamation-triangle me-2"></i>
@@ -5733,7 +5778,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
             The {selectedClient.repayment_plan === 'daily' ? 'daily (4.5% per day)' : 'weekly (30% per week)'} interest will be recalculated on the new principal.
             {!isTopupMode && ' Prepaid interest markers will be reset.'}
           </div>
-        
+
           <div className="d-flex gap-2">
             <button
               type="button"
@@ -5795,7 +5840,7 @@ const totalNotifCount = notifications.reduce((sum, n) => sum + (n.count || 1), 0
         confirmText={badDebtAction === 'mark' ? 'Yes, Mark' : 'Yes, Resolve'}
         confirmColor={badDebtAction === 'mark' ? 'danger' : 'success'}
       />
-      
+
       {/* ========== FLOATING NOTIFICATION ISLAND ========== */}
       {floatingNotifs.length > 0 && (
         <div className="floating-notif-container">

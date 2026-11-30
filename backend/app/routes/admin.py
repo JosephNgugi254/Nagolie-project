@@ -1590,71 +1590,180 @@ def claim_ownership():
 @role_required(['admin', 'director', 'secretary', 'head_of_it', 'client_relations_officer', 'hr_manager'])
 def process_topup(loan_id):
     """
-    Process a loan top‑up or principal adjustment.
-    - Top‑up: adds extra amount to current principal, keeps all interest state.
-    - Adjustment: sets principal to a new value, clears prepaid markers,
-      computes the correct current‑period interest on the new principal,
-      and sets last_interest_payment_date to now so no retroactive interest is added.
+    Process a loan top-up or principal adjustment.
+
+    TOP-UP:
+    - Adds the extra amount to current principal.
+    - Preserves the original disbursement date and due date.
+    - On a weekly due-date top-up, if the old period's interest
+      is fully paid, clears the old payment marker so the new
+      interest is calculated on the increased principal.
+    - The old payment remains recorded in Transaction history.
+
+    ADJUSTMENT:
+    - Sets principal to a new value.
+    - Clears interest payment markers.
+    - Recalculates daily interest where applicable.
     """
+
     try:
-        data = request.json
+        data = request.json or {}
+
         topup_amount = Decimal(str(data.get('topup_amount', 0)))
         adjustment_amount = Decimal(str(data.get('adjustment_amount', 0)))
 
-        # At least one must be > 0
-        if topup_amount == 0 and adjustment_amount == 0:
-            return jsonify({'error': 'Either topup_amount or adjustment_amount must be positive'}), 400
+        if topup_amount <= 0 and adjustment_amount <= 0:
+            return jsonify({
+                'error': 'Either topup_amount or adjustment_amount must be positive'
+            }), 400
+
+        if topup_amount > 0 and adjustment_amount > 0:
+            return jsonify({
+                'error': 'Submit either a top-up or an adjustment, not both'
+            }), 400
 
         loan = db.session.get(Loan, loan_id)
+
         if not loan:
             return jsonify({'error': 'Loan not found'}), 404
+
         if loan.status != 'active':
             return jsonify({'error': 'Loan is not active'}), 400
 
-        old_principal = loan.current_principal
+        old_principal = Decimal(str(loan.current_principal or 0))
         now = datetime.utcnow()
+
         txn_type = None
         txn_amt = Decimal('0')
         txn_notes = ''
         payment_method = ''
 
+        # Used when recording the ledger snapshot.
+        ledger_interest_after = None
+
+        # =========================================================
+        # TOP-UP
+        # =========================================================
         if topup_amount > 0:
-            # --- TOP‑UP: add extra amount, keep all interest state ---
-            loan.current_principal += topup_amount
+
+            is_weekly_due_date_topup = (
+                loan.repayment_plan == 'weekly'
+                and loan.due_date is not None
+                and loan.disbursement_date is not None
+                and today_eat() == loan.due_date.date()
+            )
+
+            if is_weekly_due_date_topup:
+
+                disbursement_date = loan.disbursement_date.date()
+                current_due = loan.due_date.date()
+
+                days_since_disbursement = (
+                    current_due - disbursement_date
+                ).days
+
+                week_num = days_since_disbursement // 7
+
+                period_key = (
+                    f"{disbursement_date.isoformat()}-W{week_num}"
+                )
+
+                old_week_interest = (
+                    old_principal * Decimal('0.30')
+                ).quantize(
+                    Decimal('0.01'),
+                    rounding=ROUND_HALF_UP
+                )
+
+                already_paid = Decimal('0')
+
+                if loan.interest_prepaid_period == period_key:
+                    already_paid = Decimal(
+                        str(loan.interest_prepaid_amount or 0)
+                    )
+
+                unpaid_previous_interest = max(
+                    Decimal('0'),
+                    old_week_interest - already_paid
+                )
+
+            # Increase principal without changing either date.
+            loan.current_principal = old_principal + topup_amount
             loan.balance = loan.current_principal
+
+            if (
+                is_weekly_due_date_topup
+                and unpaid_previous_interest <= Decimal('0.01')
+            ):
+                # The old period has already been paid.
+                # Clear only its payment marker.
+                #
+                # Do NOT record the new interest as prepaid.
+                loan.interest_prepaid_period = None
+                loan.interest_prepaid_amount = Decimal('0')
+
+                # The new interest is now outstanding on the
+                # increased principal.
+                ledger_interest_after = (
+                    loan.current_principal * Decimal('0.30')
+                ).quantize(
+                    Decimal('0.01'),
+                    rounding=ROUND_HALF_UP
+                )
+
             txn_type = 'topup'
             txn_amt = topup_amount
-            txn_notes = f'Top-up of {format_currency(topup_amount)}'
+            txn_notes = (
+                f'Top-up of {format_currency(topup_amount)}'
+            )
             payment_method = 'topup'
 
+        # =========================================================
+        # PRINCIPAL ADJUSTMENT
+        # =========================================================
         elif adjustment_amount > 0:
-            # --- ADJUSTMENT: set new principal, reset interest state ---
+
             loan.current_principal = adjustment_amount
 
-            # Clear prepaid markers and interest_paid
             loan.interest_prepaid_period = None
             loan.interest_prepaid_amount = Decimal('0')
             loan.interest_paid = Decimal('0')
             loan.last_interest_payment_date = now
             loan.last_compounding_date = None
 
-            if loan.repayment_plan == 'daily' and loan.interest_rate > 0:
-                period_interest = (loan.current_principal * Decimal('0.045')).quantize(
-                    Decimal('0.01'), rounding=ROUND_HALF_UP
+            if (
+                loan.repayment_plan == 'daily'
+                and loan.interest_rate > 0
+            ):
+                period_interest = (
+                    loan.current_principal * Decimal('0.045')
+                ).quantize(
+                    Decimal('0.01'),
+                    rounding=ROUND_HALF_UP
                 )
+
                 loan.accrued_interest = period_interest
-                loan.balance = loan.current_principal + period_interest
+                loan.balance = (
+                    loan.current_principal + period_interest
+                )
+
             else:
-                # Weekly interest is always freshly derived from current_principal elsewhere
                 loan.accrued_interest = Decimal('0')
                 loan.balance = loan.current_principal
 
             txn_type = 'adjustment'
             txn_amt = adjustment_amount - old_principal
-            txn_notes = f'Adjustment from {format_currency(old_principal)} → {format_currency(adjustment_amount)}'
+
+            txn_notes = (
+                f'Adjustment from {format_currency(old_principal)} '
+                f'→ {format_currency(adjustment_amount)}'
+            )
+
             payment_method = 'adjustment'
 
-        # Create transaction record
+        # =========================================================
+        # CREATE TRANSACTION
+        # =========================================================
         txn = Transaction(
             loan_id=loan.id,
             transaction_type=txn_type,
@@ -1664,20 +1773,27 @@ def process_topup(loan_id):
             status='completed',
             created_at=now
         )
-        db.session.add(txn)
-        db.session.flush()  # to get txn.id if needed
 
-        # Record ledger entry (using the transaction)
+        db.session.add(txn)
+        db.session.flush()
+
+        # =========================================================
+        # RECORD LEDGER ENTRY
+        # =========================================================
         record_ledger_entry(
             loan=loan,
-            event_type='adjustment',
+            event_type=txn_type,
             transaction=txn,
             amount=txn_amt,
+            interest_after=ledger_interest_after,
             notes=txn_notes,
             reference='ADMIN',
             user_id=get_jwt_identity()
         )
 
+        # =========================================================
+        # COMMIT
+        # =========================================================
         db.session.commit()
 
         return jsonify({
@@ -1688,10 +1804,12 @@ def process_topup(loan_id):
 
     except Exception as e:
         db.session.rollback()
+
         import traceback
         traceback.print_exc()
+
         return jsonify({'error': str(e)}), 500
-                
+
 @admin_bp.route('/approved-loans', methods=['GET'])
 @jwt_required()
 @role_required(['admin', 'director', 'secretary', 'client_relations_officer', 'hr_manager','valuer'])
