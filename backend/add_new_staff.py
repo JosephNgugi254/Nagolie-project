@@ -6,6 +6,7 @@ import qrcode
 import barcode
 from barcode.writer import ImageWriter
 import os
+import secrets
 
 app = create_app()
 
@@ -60,8 +61,11 @@ def add_staff_member(data):
         if not user:
             # Create user with a default password – you may want to change this
             # or prompt for a password interactively.
-            default_password = 'password123'  # CHANGE THIS!
-            hashed_pw = generate_password_hash(default_password, method='pbkdf2:sha256')
+            temporary_password = secrets.token_urlsafe(16)
+            hashed_pw = generate_password_hash(
+                temporary_password,
+                method='pbkdf2:sha256'
+            )
             user = User(
                 username=username,
                 email=email,
@@ -75,6 +79,7 @@ def add_staff_member(data):
             db.session.add(user)
             db.session.flush()  # get user.id
             print(f"✅ Created user '{username}' with ID {user.id}")
+            print(f"Temporary password for {username}: {temporary_password}")
         else:
             # Optionally update user fields if they differ
             user.email = email
