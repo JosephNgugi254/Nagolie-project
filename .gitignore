@@ -19,3 +19,6 @@ dist/
 *.sqlite
 *.db
 *.log
+
+# Python virtual environment
+backend/venv/
