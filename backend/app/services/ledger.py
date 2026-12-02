@@ -12,23 +12,33 @@ from app.utils.interest_helpers import _get_period_key_for_date
 # ─────────────────────────────────────────────────────────────────────
 
 def _period_label(loan: Loan, on_date: date) -> str:
-    """Human-readable period for the statement. Deterministic."""
+    """Human-readable Wednesday-to-Wednesday period for statements."""
     if not loan.disbursement_date:
         return "—"
-    disb = (loan.disbursement_date.date()
-            if hasattr(loan.disbursement_date, 'date')
-            else loan.disbursement_date)
+
+    disb = (
+        loan.disbursement_date.date()
+        if hasattr(loan.disbursement_date, 'date')
+        else loan.disbursement_date
+    )
+
     days = (on_date - disb).days
+
     if days < 0:
         return "—"
-    if loan.repayment_plan == 'daily':
-        return f"Day {days}"           # Day 0 = disbursement
-    # weekly
-    week = days // 7 + 1
-    wk_start = disb + timedelta(days=(week - 1) * 7)
-    wk_end   = wk_start + timedelta(days=6)
-    return f"Wk {week} ({wk_start.strftime('%d %b')}–{wk_end.strftime('%d %b')})"
 
+    if loan.repayment_plan == 'daily':
+        return f"Day {days}"
+
+    week = max(1, (days + 6) // 7 + 1)
+
+    wk_start = disb + timedelta(days=(week - 1) * 7)
+    wk_end = wk_start + timedelta(days=7)
+
+    return (
+        f"Wk {week} "
+        f"({wk_start.strftime('%d %b')}–{wk_end.strftime('%d %b')})"
+    )
 
 def _next_sequence(loan_id: int) -> int:
     mx = (db.session.query(func.max(LoanLedger.sequence))
