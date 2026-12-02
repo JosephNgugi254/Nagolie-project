@@ -30,15 +30,12 @@ def _period_label(loan: Loan, on_date: date) -> str:
     if loan.repayment_plan == 'daily':
         return f"Day {days}"
 
-    week = max(1, (days + 6) // 7 + 1)
+    week = max(1, (days - 1) // 7 + 1)
 
     wk_start = disb + timedelta(days=(week - 1) * 7)
     wk_end = wk_start + timedelta(days=7)
 
-    return (
-        f"Wk {week} "
-        f"({wk_start.strftime('%d %b')}–{wk_end.strftime('%d %b')})"
-    )
+    return f"Wk {week} ({wk_start.strftime('%d %b')}–{wk_end.strftime('%d %b')})"
 
 def _next_sequence(loan_id: int) -> int:
     mx = (db.session.query(func.max(LoanLedger.sequence))

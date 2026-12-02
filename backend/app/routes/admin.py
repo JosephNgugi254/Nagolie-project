@@ -2914,6 +2914,7 @@ def get_loan_ledger(loan_id):
                 'client_relations_officer','hr_manager'])
 def get_consolidated_statement(loan_id):
     from app.models import LoanLedger, Transaction
+    from app.services.ledger import _period_label
 
     loan = db.session.get(Loan, loan_id)
     if not loan:
@@ -2952,7 +2953,10 @@ def get_consolidated_statement(loan_id):
             'principalBalance': float(e.principal_balance),
             'interestBalance': float(e.interest_balance),
             'totalOutstanding': float(e.total_outstanding),
-            'period': e.period_label,
+            'period': _period_label(
+                db.session.get(Loan, e.loan_id),
+                e.event_date.date() if hasattr(e.event_date, 'date') else e.event_date
+            ),
             'reference': e.reference,
             'notes': e.notes,
             'transaction': {
