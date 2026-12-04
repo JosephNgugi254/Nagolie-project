@@ -122,9 +122,15 @@ const StaffProfile = () => {
           </div>
 
           <h3 className="card-title fw-bold">{staff.full_name}</h3>
-          <p className="text-muted mb-2" style={{ fontSize: '1.1rem' }}>
+          <p className="text-muted mb-1" style={{ fontSize: '1.1rem' }}>
             {staff.position}
           </p>
+                    
+          {staff.additional_responsibility && (
+            <p className="text-primary mb-2" style={{ fontSize: '0.95rem' }}>
+              Also: {staff.additional_responsibility}
+            </p>
+          )}
           <hr className="my-3" />
           <div className="row text-start">
             <div className="col-sm-6 mb-2">

@@ -86,7 +86,7 @@ class Staff(db.Model):
     employment_status = db.Column(db.String(20), default='Active')
     date_joined = db.Column(db.Date, default=datetime.utcnow().date)
     photo_url = db.Column(db.String(255), nullable=True)
-
+    additional_responsibility = db.Column(db.String(100), nullable=True)
     user = db.relationship('User', backref='staff_profile', uselist=False)
 
     def to_dict(self, public=True):
@@ -95,6 +95,7 @@ class Staff(db.Model):
             'full_name': f"{self.user.first_name} {self.user.last_name}" if self.user else None,
             'department': self.department,
             'position': self.position,
+            'additional_responsibility': self.additional_responsibility,
             'employment_status': self.employment_status,
             'date_joined': self.date_joined.isoformat(),
             'photo_url': self.photo_url,

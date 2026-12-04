@@ -165,14 +165,6 @@ function About() {
       whatsapp: "https://wa.me/",
       email: ""
     },
-    {
-      name: "Robert Kalama",
-      role: "Livestock Valuer & Recovery Officer",
-      bio: "Livestock Valuer leading our Emarti branch providing accurate and fair assessments for loans and purchases.",
-      image: "/kalama-valuer-emarti.jpeg",
-      whatsapp: "https://wa.me/+254711744388",
-      email: "robertkalama505@gmail.com"
-    }
   ]
 
   const mvvItems = [
