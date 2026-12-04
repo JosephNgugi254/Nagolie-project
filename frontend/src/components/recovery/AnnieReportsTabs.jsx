@@ -1,20 +1,30 @@
+
 import { useState, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import ReportsPanel from './ReportsPanel';
 import ValuerPanel from './ValuerPanel';
 
 const AnnieReportsTabs = () => {
   const [activeTab, setActiveTab] = useState('daily');
+  const { user, userRole } = useAuth();
 
-  // On mount — if there's a queued jump, force the Daily tab
+  const role = (userRole || user?.role || '').toLowerCase().trim();
+  const username = (user?.username || '').toLowerCase().trim();
+
+  const canResolveFlagged =
+    ['valuer', 'director'].includes(role) || username === 'annie';
+
   useEffect(() => {
-    if (sessionStorage.getItem('reportJumpToDate')) setActiveTab('daily');
+    if (sessionStorage.getItem('reportJumpToDate')) {
+      setActiveTab('daily');
+    }
   }, []);
 
-  // Live jump event while Annie is already on this screen
   useEffect(() => {
     const handler = (e) => {
       if (e.detail?.date) setActiveTab('daily');
     };
+
     window.addEventListener('reportJump', handler);
     return () => window.removeEventListener('reportJump', handler);
   }, []);
@@ -30,6 +40,7 @@ const AnnieReportsTabs = () => {
             Daily Loan Reports
           </button>
         </li>
+
         <li className="nav-item">
           <button
             className={`nav-link ${activeTab === 'recovery' ? 'active' : ''}`}
@@ -39,9 +50,15 @@ const AnnieReportsTabs = () => {
           </button>
         </li>
       </ul>
-      {activeTab === 'daily'
-        ? <ReportsPanel />
-        : <ValuerPanel editable={false} monitorMode={true} canResolve={false} />}
+
+      {activeTab === 'daily' ? (
+        <ReportsPanel />
+      ) : (
+        <ValuerPanel
+          editable={false}
+          monitorMode={true}
+        />
+      )}
     </div>
   );
 };

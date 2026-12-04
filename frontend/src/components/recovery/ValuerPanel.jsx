@@ -28,22 +28,35 @@ const CAN_VIEW_FLAGGED = (user) => {
  * ValuerPanel props:
  *  - editable   (default true)  → show the notes textarea, allow saving own notes
  *  - monitorMode(default false) → read ALL valuers' notes for each flagged loan (read-only)
- *  - canResolve (default null)  → show the Resolve button. If null, falls back to `editable`.
- *
+ *  - canResolve (default null)  → show the Resolve button. If null, falls back to
+ *                                 role-based permission (valuer / director / Annie). *
  * Typical usage:
  *   <ValuerPanel editable={isValuer} monitorMode={!isValuer} />
  *     valuer:   writes own notes, can resolve
  *     director: reads all valuers' notes, writes the director's remark
  */
-const ValuerPanel = ({ editable = true, monitorMode = false, canResolve = null }) => {
+const ValuerPanel = ({ editable = true, monitorMode = false }) => {
   const { user, userRole } = useAuth();
 
-  // ── Access guard ────────────────────────────────────────────────────────
-  const canView = CAN_VIEW_FLAGGED(user);
+  const effectiveRole = (user?.role || userRole || '')
+    .toString()
+    .toLowerCase()
+    .trim();
 
-  const isValuer = (user?.role || '').toLowerCase() === 'valuer';
+  const effectiveUsername = (user?.username || '')
+    .toString()
+    .toLowerCase()
+    .trim();
+
+  const canView =
+    ['valuer', 'admin', 'director', 'hr_manager', 'client_relations_officer']
+      .includes(effectiveRole) ||
+    effectiveUsername === 'annie';
+
   const canResolveFinal =
-    isValuer && (canResolve === null ? editable : canResolve);
+    ['valuer', 'director'].includes(effectiveRole) ||
+    effectiveUsername === 'annie';
+ 
 
   const [flaggedClients, setFlaggedClients] = useState([]);
   // Only start in "loading" if we're actually going to fetch
@@ -220,19 +233,20 @@ const ValuerPanel = ({ editable = true, monitorMode = false, canResolve = null }
 
   // ─────────────────────────────── Resolve ───────────────────────────────
   const handleResolveClick = (loanId) => {
-    if (!canResolveFinal || !isValuer) return;
+    if (!canResolveFinal) return;
     setResolveLoanId(loanId);
     setShowResolveModal(true);
   };
 
   const confirmResolve = async () => {
     if (!resolveLoanId) return;
-    if (!isValuer) {
-      showToast.error('Only valuers can resolve flagged clients');
+    if (!canResolveFinal) {
+      showToast.error('You do not have permission to resolve flagged clients');
       setShowResolveModal(false);
       setResolveLoanId(null);
       return;
     }
+
     try {
       await recoveryAPI.resolveFlag(resolveLoanId);
       showToast.success('Flag resolved, client returned to officer');
@@ -329,11 +343,6 @@ const ValuerPanel = ({ editable = true, monitorMode = false, canResolve = null }
   };
 
   const filteredClients = filterByBranch(flaggedClients);
-
-  const effectiveRole =
-    (userRole || user?.role || '').toString().toLowerCase();
-  const effectiveUsername =
-    (user?.username || '').toString().toLowerCase();
 
   const canProcessPayment =
     ['director', 'valuer'].includes(effectiveRole) ||
