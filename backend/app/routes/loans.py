@@ -552,7 +552,11 @@ def apply_for_loan():
             interest_paid=Decimal('0'),
             accrued_interest=Decimal('0'),
             last_interest_payment_date=None,
-            repayment_plan=repayment_plan
+            repayment_plan=repayment_plan,
+            next_of_kin_name=nok_name,
+            next_of_kin_id=nok_id,
+            next_of_kin_relationship=nok_relationship,
+            next_of_kin_phone=nok_phone,
         )
 
         db.session.add(loan)

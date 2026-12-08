@@ -258,6 +258,12 @@ class Loan(db.Model):
     # NEW: Repayment Plan (weekly or daily)
     repayment_plan = db.Column(db.String(20), default='weekly')  # 'weekly' or 'daily'
 
+    # Next of Kin details submitted with this specific loan application
+    next_of_kin_name = db.Column(db.String(120), nullable=True)
+    next_of_kin_id = db.Column(db.String(20), nullable=True)
+    next_of_kin_relationship = db.Column(db.String(50), nullable=True)
+    next_of_kin_phone = db.Column(db.String(20), nullable=True)
+
     #for tracking for the sake of defaulted waived loan to revert to original plans
     original_repayment_plan = db.Column(db.String(20), nullable=True)
     original_interest_rate = db.Column(db.Numeric(5, 2), nullable=True)
@@ -318,7 +324,11 @@ class Loan(db.Model):
             'created_at': self.created_at.isoformat(),
             'interest_type': self.interest_type,
             'collateral_text': self.collateral_text,
-            'repayment_plan': self.repayment_plan,   
+            'repayment_plan': self.repayment_plan,
+            'next_of_kin_name': self.next_of_kin_name,
+            'next_of_kin_id': self.next_of_kin_id,
+            'next_of_kin_relationship': self.next_of_kin_relationship,
+            'next_of_kin_phone': self.next_of_kin_phone,
             'interest_prepaid_period': self.interest_prepaid_period,# Added
             'interest_prepaid_amount': float(self.interest_prepaid_amount or 0),# Added
             'parent_loan_id': self.parent_loan_id,

@@ -820,10 +820,10 @@ def get_applications():
                 'production_classification': lv.production_classification if lv else '',
 
                 # ── NEW: Next of Kin ──
-                'nextOfKinName':         (c.next_of_kin_name         if c else '') or '',
-                'nextOfKinIdNumber':     (c.next_of_kin_id           if c else '') or '',
-                'nextOfKinRelationship': (c.next_of_kin_relationship if c else '') or '',
-                'nextOfKinPhone':        (c.next_of_kin_phone        if c else '') or '',
+                'nextOfKinName': app.next_of_kin_name or '',
+                'nextOfKinIdNumber': app.next_of_kin_id or '',
+                'nextOfKinRelationship': app.next_of_kin_relationship or '',
+                'nextOfKinPhone': app.next_of_kin_phone or '',
             })
         return jsonify(result), 200
     except Exception as e:
@@ -1823,10 +1823,10 @@ def get_approved_loans():
             Client.full_name.label('client_name'),
             Client.phone_number, Client.id_number,
             Client.location.label('client_location'),
-            Client.next_of_kin_name,
-            Client.next_of_kin_id,
-            Client.next_of_kin_relationship,
-            Client.next_of_kin_phone,
+            Loan.next_of_kin_name,
+            Loan.next_of_kin_id,
+            Loan.next_of_kin_relationship,
+            Loan.next_of_kin_phone,
             Livestock.livestock_type, Livestock.count,
             # ── CHANGED: pull all three value columns ──
             Livestock.estimated_value,
