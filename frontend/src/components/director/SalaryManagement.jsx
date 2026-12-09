@@ -64,14 +64,14 @@ const SalaryManagement = () => {
   })();
 
   const currentUserId = Number(currentUser.id);
-  const currentUsername = (currentUser.username || '').toLowerCase();
+  const currentUsername = (currentUser.username || '').trim().toLowerCase();
   const currentRole = currentUser.role || '';
 
   // Acting-HR = Annie (matches backend ACTING_HR_USERNAMES)
   const isActingHR = currentUsername === 'annie';
 
-  // Who can EDIT salary settings? Director + HR Manager only.
-  const canEditSalary = ['director', 'hr_manager'].includes(currentRole);
+  // Who can EDIT salary settings? Director, HR Manager, and Annie (acting HR).
+  const canEditSalary = ['director', 'hr_manager'].includes(currentRole) || isActingHR;
 
   // Who can APPROVE / REJECT advance requests? Director + HR Manager only.
   const canApproveRequests = ['director', 'hr_manager'].includes(currentRole);
@@ -83,9 +83,9 @@ const SalaryManagement = () => {
   const isSelf = (targetUserId) => Number(targetUserId) === currentUserId;
 
   // Can the current user act on this specific row?
-  // - Editing salary: director/hr only (blocks Annie completely)
-  const canEditThisStaff = (staff) => canEditSalary && !isSelf(staff.user_id);
-  const canPayThisStaff = (staff) => canPay && !(isActingHR && isSelf(staff.user_id));
+  // Who can EDIT salary settings? Director, HR Manager, and Annie (acting HR).
+  const canEditThisStaff = (staff) => canEditSalary;
+  const canPayThisStaff = (staff) => canPay ;
 
   // ---------------------------------------------------------------------------
   // Data fetchers
@@ -333,17 +333,11 @@ const SalaryManagement = () => {
         </div>
       </div>
 
-      {canEditSalary ? (
+      {canEditSalary && (
         <div className="alert alert-light border small mb-3">
           <i className="fas fa-info-circle me-1 text-primary"></i>
           A salary stays in effect every month until you change it. Click <i className="fas fa-edit mx-1"></i>
           to set a new amount — it applies from this month onward.
-        </div>
-      ) : (
-        <div className="alert alert-light border small mb-3">
-          <i className="fas fa-info-circle me-1 text-primary"></i>
-          You have read-only access to salaries. Editing and setting salary amounts is reserved for the
-          Director and HR Manager. You can still record payments for other staff.
         </div>
       )}
 
@@ -425,7 +419,7 @@ const SalaryManagement = () => {
                     </>
                   ) : (
                     <>
-                      {/* Edit — director & hr_manager only */}
+                      {/* Edit — Director, HR Manager, and Annie (acting HR), including own salary */}
                       <button
                         className="btn btn-sm btn-outline-primary me-1"
                         onClick={() => {
@@ -435,10 +429,8 @@ const SalaryManagement = () => {
                         disabled={loading || !canEditThisStaff(s)}
                         title={
                           !canEditSalary
-                            ? 'Only Director and HR Manager can edit salaries'
-                            : isSelf(s.user_id)
-                              ? 'You cannot edit your own salary'
-                              : 'Change salary (applies from this month onward)'
+                            ? 'You do not have permission to edit salaries'
+                            : 'Change salary (applies from this month onward)'
                         }
                       >
                         <i className="fas fa-edit"></i>
@@ -458,7 +450,7 @@ const SalaryManagement = () => {
                         )}
                       </button>
 
-                      {/* Pay — director + Annie, but not on self */}
+                      {/* Pay — director + Annie*/}
                       <button
                         className="btn btn-sm btn-outline-success"
                         onClick={() => openDirectPaymentModal(s.user_id)}
@@ -466,9 +458,7 @@ const SalaryManagement = () => {
                         title={
                           !canPay
                             ? 'You do not have permission to record salary payments'
-                            : isSelf(s.user_id)
-                              ? 'You cannot record a salary payment for yourself'
-                              : 'Record salary payment'
+                            : 'Record salary payment'
                         }
                       >
                         <i className="fas fa-money-bill-wave"></i> Pay
@@ -525,9 +515,7 @@ const SalaryManagement = () => {
               <tr><td colSpan="6" className="text-center text-muted py-4">No advance requests.</td></tr>
             ) : requests.map(req => {
               const rowIsSelf = isSelf(req.user_id);
-              const canPayThisRequest =
-                canPay && !(isActingHR && rowIsSelf);
-
+              const canPayThisRequest =canPay;
               return (
                 <tr key={req.id}>
                   <td>
@@ -583,9 +571,7 @@ const SalaryManagement = () => {
                         title={
                           !canPay
                             ? 'You do not have permission to pay advance requests'
-                            : (isActingHR && rowIsSelf)
-                              ? 'You cannot pay your own advance'
-                              : 'Pay this advance'
+                            : 'Pay this advance'
                         }
                       >
                         <i className="fas fa-money-bill-wave"></i> Pay
@@ -831,10 +817,7 @@ const SalaryManagement = () => {
                 disabled={directPaymentProcessing}
               >
                 <option value="">-- Choose Staff --</option>
-                {/* Annie must never see herself in the dropdown */}
-                {staffList
-                  .filter(s => !(isActingHR && isSelf(s.user_id)))
-                  .map(s => (
+                {staffList.map(s => (
                     <option key={s.user_id} value={s.user_id}>{s.username} ({s.role})</option>
                   ))}
               </select>

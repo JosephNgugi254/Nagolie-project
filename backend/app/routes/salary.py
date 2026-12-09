@@ -354,7 +354,10 @@ def get_staff_settings():
 
 @salary_bp.route('/staff-settings', methods=['POST'])
 @jwt_required()
-@role_required(['director', 'hr_manager'])          # ← Annie CANNOT edit salaries
+@role_or_username_required(
+    allowed_roles=['director', 'hr_manager'],
+    allowed_usernames=ACTING_HR_USERNAMES,
+)
 def set_staff_salary():
     """Create/update the salary setting for a specific month.
 
