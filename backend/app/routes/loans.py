@@ -8,6 +8,7 @@ from app.models import Loan, Client, Transaction, Livestock
 from app.schemas.loan_schema import LoanApplicationSchema
 from app.utils.security import log_audit, admin_required  
 from app.utils.decorators import role_required
+from sqlalchemy import func
 
 loans_bp = Blueprint('loans', __name__)
 
@@ -249,7 +250,7 @@ def apply_for_loan():
 
     # Normalize submitted identity details
     submitted_full_name = ' '.join(str(data['full_name']).split())
-    submitted_id_number = str(data['id_number']).strip()
+    submitted_id_number = ''.join(str(data['id_number']).split())
     submitted_phone = str(data['phone_number']).strip()
 
     if not submitted_full_name or not submitted_id_number:
@@ -314,8 +315,13 @@ def apply_for_loan():
         # CLIENT IDENTITY VERIFICATION
         # ---------------------------------------------------------
 
-        client = Client.query.filter_by(
-            id_number=submitted_id_number
+        client = Client.query.filter(
+            func.regexp_replace(
+                func.coalesce(Client.id_number, ''),
+                r'[[:space:]]',
+                '',
+                'g'
+            ) == submitted_id_number
         ).first()
 
         returning_client = False
